@@ -1,0 +1,7 @@
+{
+  "framework": null,
+  "trailingSlash": false,
+  "buildCommand": "mkdir -p dist/public && cp index.html dist/ && cp -R public/. dist/public/",
+  "outputDirectory": "dist",
+  "rewrites": [{ "source": "/wall", "destination": "/index.html" }]
+}

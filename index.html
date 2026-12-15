@@ -4,10 +4,10 @@
 .chatfoot{background:#f4f5f6;padding:12px 16px}
 .draft{background:white;border-radius:12px;padding:8px 12px;min-height:42px;overflow-wrap:anywhere}
 .draft::after{content:"";display:inline-block;height:1em;border-right:1px solid;vertical-align:-.1em;margin-left:2px}
-.chat .unread{align-self:flex-end;margin-top:-10px}textarea{width:100%;background:#22292b;color:white;border:1px solid #657171;border-radius:12px;padding:14px;resize:vertical}a{color:#a9c6b8}#wall{max-width:1200px;padding:36px;margin:auto}#wall h1{font-size:36px}.wallgrid{display:grid;grid-template-columns:2fr 1fr;gap:36px}.answer{font-size:24px;border-bottom:1px solid #394142;padding:16px 0;overflow-wrap:anywhere}.track{height:12px;background:#394142;border-radius:8px;margin:8px 0 20px}.fill{height:100%;background:#a9c6b8;border-radius:8px}#futureimg{max-height:230px;max-width:100%;object-fit:contain} @media(max-width:650px){.wallgrid{grid-template-columns:1fr}} @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.chat .unread{align-self:flex-end;margin-top:-10px}textarea{width:100%;background:#22292b;color:white;border:1px solid #657171;border-radius:12px;padding:14px;resize:vertical}a{color:#a9c6b8}[hidden]{display:none!important} @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .lead-player{position:fixed;inset:0;z-index:1;background:#000}
 .lead-player video{display:block;width:100%;height:100%;object-fit:contain}
-</style><main id="app"><header><span>未読のまま、さよなら</span><span id="step"></span></header><div id="progress"><div id="bar"></div></div><section id="screen"></section></main><script>
+</style><link rel="stylesheet" href="./public/wall.css"><script src="./public/wall.js"></script><main id="app"><header><span>未読のまま、さよなら</span><span id="step"></span></header><div id="progress"><div id="bar"></div></div><section id="screen"></section></main><script>
 const $=id=>document.getElementById(id), s=$('screen');let cfg,history=[],answer='',generation=0;
 const STORY_DELAY_MULTIPLIER = 2;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms * STORY_DELAY_MULTIPLIER));
@@ -148,7 +148,44 @@ function keepConversation(){
     btn('選び直す', future, true);
 }
 
-function reflection(){stage(7);add('h1','あなた自身のこと。');add('p',cfg.reflection);add('p','誰にも見せなくて大丈夫です。振り返りたくない場合はスキップできます。','muted');btn('次へ',question);btn('スキップ',question,true)}function question(){stage(8);add('h1',cfg.question);let t=add('textarea');t.rows=3;t.maxLength=30;t.value=answer;let c=add('p',t.value.length+' / 30','muted');let b=btn('次へ',()=>{answer=t.value.trim();action()});b.disabled=!t.value.trim();t.oninput=()=>{c.textContent=t.value.length+' / 30';b.disabled=!t.value.trim()};btn('回答せず進む',()=>{answer='';action()},true)}function action(){stage(9);add('h1',cfg.action);cfg.choices.forEach((t,i)=>btn(t,()=>complete(i)));}function complete(i){stage(9);try{let a=JSON.parse(localStorage.getItem('answers')||'[]');a.push({id:Date.now(),text:answer,choice:i,created_at:new Date().toISOString()});localStorage.setItem('answers',JSON.stringify(a))}catch(e){add('p','回答を保存できませんでした。','muted')}add('h1','机の画面を見てください。');add('p','ご参加ありがとうございました。');let a=add('a','展示画面を開く（モック確認用）');a.href='?wall';btn('最初から',()=>{answer='';history=[];lead()},true)}
-function wall(){ $('app').hidden=true;$('app').style.display='none';let w=el('section');w.id='wall';document.body.append(w);w.append(el('p',cfg.title,'muted'),el('h1','みんなが考える、理想的な別れ'));let img=el('img');img.id='futureimg';img.src='./public/future.png';img.alt='未来の別れ方の提案';img.onerror=()=>img.remove();w.append(img);let g=el('div',null,'wallgrid'),left=el('div'),right=el('div');g.append(left,right);w.append(g,el('p','次に誰かとのやり取りを終えるとき、あなたはどう終わらせますか？'));function refresh(){let a=[];try{a=JSON.parse(localStorage.getItem('answers')||'[]')}catch{}left.replaceChildren(el('h2','みんなの答え'));right.replaceChildren(el('h2','今日、どうする？'));let texts=a.filter(x=>x.text).reverse();if(!texts.length)left.append(el('p','まだ回答がありません。','muted'));texts.slice(0,12).forEach(x=>left.append(el('div',x.text,'answer')));cfg.choices.forEach((t,i)=>{let n=a.filter(x=>x.choice===i).length;right.append(el('p',t+'　'+n+'人'));let tr=el('div',null,'track'),f=el('div',null,'fill');f.style.width=(a.length?n/a.length*100:0)+'%';tr.append(f);right.append(tr)})}refresh();setInterval(refresh,3000)}
-const fallbackConfig={"title":"未読のまま、さよなら","lead":["現実では、バイバイを言うよね。","ネットでは？"],"intro":"あなたとハルは、同じゲームで知り合って3ヶ月。毎晩のように話している。来週、大阪で初めて会う約束をした。","chat":[{"text":"来週ついにオフ会か〜！緊張する笑","options":["わかる、何話せばいいんだろ笑","楽しみすぎて寝れん"]},{"text":"とりあえず梅田集合でいい？着いたら連絡して！","options":["おけ！駅着いたら連絡する","了解！じゃあまた来週"]},{"text":"おけ👍"}],"unread":[{"time":"前日","text":"明日、13時でいい？"},{"time":"当日","text":"着いたよ〜"},{"text":"…大丈夫？"}],"perspective":["そのころ、ハルのスマホでは","ごめん、実は急に引っ越すことになって…","…あとで返そう"],"future":{"intro":"もし、こんな機能があったら？","message":"ありがとう、またどこかで。","close":"このトークに区切りをつけました。","draft":"来週やっぱ行けるかも","yearLater":"1年後","unread":"未読"},"reflection":"自分のLINEを開いて、トーク一覧の一番下まで見てください。最後の言葉は何でしたか？ その人と、ちゃんと別れましたか？","question":"デジタル上の、理想的な別れってなんだろう？","action":"その人に、今日どうする？","choices":["一言送る","区切りをつける","このままにする"]};fetch('./public/script.json').then(r=>{if(!r.ok)throw Error();return r.json()}).catch(()=>fallbackConfig).then(c=>{cfg=c;if(location.pathname.endsWith('/wall')||new URLSearchParams(location.search).has('wall'))wall();else lead()});
+function reflection(){stage(7);add('h1','あなた自身のこと。');add('p',cfg.reflection);add('p','誰にも見せなくて大丈夫です。振り返りたくない場合はスキップできます。','muted');btn('次へ',question);btn('スキップ',question,true)}function question(){stage(8);add('h1',cfg.question);add('p','送信した意見は展示画面に表示されます。名前や個人が分かる内容は入力しないでください。','muted');let t=add('textarea');t.rows=3;t.maxLength=30;t.value=answer;let c=add('p',t.value.length+' / 30','muted');let b=btn('次へ',()=>{answer=t.value.trim();action()});b.disabled=!t.value.trim();t.oninput=()=>{c.textContent=t.value.length+' / 30';b.disabled=!t.value.trim()};btn('回答せず進む',()=>{answer='';action()},true)}
+
+function action(){
+    const current = stage(9);
+    add('h1', cfg.action);
+    cfg.choices.forEach((label, choice) => btn(label, () => {
+        if(current !== generation) return;
+        complete({ submissionId: crypto.randomUUID(), text: answer, choice });
+    }));
+}
+
+async function complete(submission){
+    stage(9);
+    const status = add('p', '回答を送信しています…');
+    status.setAttribute('role', 'status');
+    try {
+        const response = await fetch('/api/answers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(submission)
+        });
+        if (!response.ok) throw new Error('Could not save answer');
+    } catch {
+        status.textContent = '回答を送信できませんでした。もう一度お試しください。';
+        const retry = btn('再送信', () => {
+            if (!retry.isConnected) return;
+            complete(submission);
+        });
+        return;
+    }
+
+    stage(9);
+    add('h1', '机の画面を見てください。');
+    add('p', 'ご参加ありがとうございました。');
+    const link = add('a', '展示画面を開く');
+    link.href = '/wall';
+    btn('最初から', () => { answer = ''; history = []; lead(); }, true);
+}
+
+const fallbackConfig={"title":"未読のまま、さよなら","lead":["現実では、バイバイを言うよね。","ネットでは？"],"intro":"あなたとハルは、同じゲームで知り合って3ヶ月。毎晩のように話している。来週、大阪で初めて会う約束をした。","chat":[{"text":"来週ついにオフ会か〜！緊張する笑","options":["わかる、何話せばいいんだろ笑","楽しみすぎて寝れん"]},{"text":"とりあえず梅田集合でいい？着いたら連絡して！","options":["おけ！駅着いたら連絡する","了解！じゃあまた来週"]},{"text":"おけ👍"}],"unread":[{"time":"前日","text":"明日、13時でいい？"},{"time":"当日","text":"着いたよ〜"},{"text":"…大丈夫？"}],"perspective":["そのころ、ハルのスマホでは","ごめん、実は急に引っ越すことになって…","…あとで返そう"],"future":{"intro":"もし、こんな機能があったら？","message":"ありがとう、またどこかで。","close":"このトークに区切りをつけました。","draft":"来週やっぱ行けるかも","yearLater":"1年後","unread":"未読"},"reflection":"自分のLINEを開いて、トーク一覧の一番下まで見てください。最後の言葉は何でしたか？ その人と、ちゃんと別れましたか？","question":"デジタル上の、理想的な別れってなんだろう？","action":"その人に、今日どうする？","choices":["一言送る","区切りをつける","このままにする"]};fetch('./public/script.json').then(r=>{if(!r.ok)throw Error();return r.json()}).catch(()=>fallbackConfig).then(c=>{cfg=c;if(location.pathname.endsWith('/wall')||new URLSearchParams(location.search).has('wall'))wall(cfg);else lead()});
 </script></html>
