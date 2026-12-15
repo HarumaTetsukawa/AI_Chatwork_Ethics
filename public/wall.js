@@ -1,11 +1,15 @@
 function wall(config) {
-    document.title = 'みんなが考える、理想的な別れ';
-    $('app').hidden = true;
+    const el = (tag, text, className) => {
+        const node = document.createElement(tag);
+        if (text != null) node.textContent = text;
+        if (className) node.className = className;
+        return node;
+    };
 
     const board = el('main');
     board.id = 'wall';
     const heading = el('div', null, 'wall-heading');
-    const connection = el('p', '回答を読み込み中', 'wall-connection');
+    const connection = el('p', 'モックアップ · このブラウザの回答', 'wall-connection');
     connection.setAttribute('role', 'status');
     heading.append(el('p', config.title, 'wall-kicker'), el('h1', document.title), connection);
 
@@ -64,14 +68,16 @@ function wall(config) {
         const counts = Array(choices.length).fill(0);
         const written = new Map();
         for (const answer of answers) {
+            if (!Number.isInteger(answer.choice) || answer.choice < 0 || answer.choice >= counts.length) continue;
             counts[answer.choice]++;
             if (answer.text.trim()) written.set(answer.id, answer);
         }
 
-        total.textContent = '回答 ' + answers.length + ' 件';
+        const responseCount = counts.reduce((sum, count) => sum + count, 0);
+        total.textContent = '回答 ' + responseCount + ' 件';
         choices.forEach(({ count, bar }, index) => {
             count.textContent = counts[index] + '人';
-            bar.style.width = (answers.length ? counts[index] / answers.length * 100 : 0) + '%';
+            bar.style.width = (responseCount ? counts[index] / responseCount * 100 : 0) + '%';
         });
 
         for (const [id, card] of cards) {
@@ -93,24 +99,36 @@ function wall(config) {
         empty.hidden = written.size > 0;
     }
 
-    async function refresh() {
+    function refresh() {
         try {
-            const response = await fetch('/api/answers', { cache: 'no-store' });
-            if (!response.ok) throw new Error('Could not load answers');
-            const { answers } = await response.json();
-            update(answers);
+            update(listMockAnswers());
             loaded = true;
-            if (connection.dataset.state !== 'live') connection.textContent = 'ライブ更新中';
+            connection.textContent = 'モックアップ · このブラウザの回答';
             connection.dataset.state = 'live';
         } catch {
-            if (connection.dataset.state !== 'offline') {
-                connection.textContent = loaded ? '再接続しています' : '回答に接続できません。再試行しています。';
-                connection.dataset.state = 'offline';
-            }
-        } finally {
-            setTimeout(refresh, 2000);
+            connection.textContent = 'このブラウザの回答を読み込めませんでした。';
+            connection.dataset.state = 'offline';
         }
     }
 
     refresh();
+    window.addEventListener('storage', event => {
+        if (event.key === null || event.key === 'answers' || event.key.startsWith(mockAnswerPrefix)) {
+            refresh();
+        }
+    });
 }
+
+const loading = document.getElementById('wall-loading');
+fetch('../public/script.json')
+    .then(response => {
+        if (!response.ok) throw new Error('Could not load exhibit script');
+        return response.json();
+    })
+    .then(config => {
+        wall(config);
+        loading.remove();
+    })
+    .catch(() => {
+        loading.textContent = '展示画面を読み込めませんでした。';
+    });

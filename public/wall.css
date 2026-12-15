@@ -1,9 +1,13 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #15191b; color: #f3f2ed; font: 16px/1.8 system-ui, sans-serif; }
+h1, p { margin: 0; }
+#wall-loading { padding: 28px; }
 #wall {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     gap: clamp(24px, 4vw, 56px);
     width: min(100%, 1440px);
-    max-width: none;
+    margin: 0 auto;
     height: 100dvh;
     padding: clamp(22px, 4vw, 60px);
     min-height: 0;
