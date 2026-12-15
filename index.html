@@ -3,7 +3,9 @@
 .chatfoot{background:#f4f5f6;padding:12px 16px}
 .draft{background:white;border-radius:12px;padding:8px 12px;min-height:42px;overflow-wrap:anywhere}
 .draft::after{content:"";display:inline-block;height:1em;border-right:1px solid;vertical-align:-.1em;margin-left:2px}
-.chat .unread{align-self:flex-end;margin-top:-10px}textarea{width:100%;background:#22292b;color:white;border:1px solid #657171;border-radius:12px;padding:14px;resize:vertical}video{width:100%;border-radius:12px}a{color:#a9c6b8}#wall{max-width:1200px;padding:36px;margin:auto}#wall h1{font-size:36px}.wallgrid{display:grid;grid-template-columns:2fr 1fr;gap:36px}.answer{font-size:24px;border-bottom:1px solid #394142;padding:16px 0;overflow-wrap:anywhere}.track{height:12px;background:#394142;border-radius:8px;margin:8px 0 20px}.fill{height:100%;background:#a9c6b8;border-radius:8px}#futureimg{max-height:230px;max-width:100%;object-fit:contain} @media(max-width:650px){.wallgrid{grid-template-columns:1fr}} @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.chat .unread{align-self:flex-end;margin-top:-10px}textarea{width:100%;background:#22292b;color:white;border:1px solid #657171;border-radius:12px;padding:14px;resize:vertical}a{color:#a9c6b8}#wall{max-width:1200px;padding:36px;margin:auto}#wall h1{font-size:36px}.wallgrid{display:grid;grid-template-columns:2fr 1fr;gap:36px}.answer{font-size:24px;border-bottom:1px solid #394142;padding:16px 0;overflow-wrap:anywhere}.track{height:12px;background:#394142;border-radius:8px;margin:8px 0 20px}.fill{height:100%;background:#a9c6b8;border-radius:8px}#futureimg{max-height:230px;max-width:100%;object-fit:contain} @media(max-width:650px){.wallgrid{grid-template-columns:1fr}} @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.lead-player{position:fixed;inset:0;z-index:1;background:#000}
+.lead-player video{display:block;width:100%;height:100%;object-fit:contain}
 </style><main id="app"><header><span>未読のまま、さよなら</span><span id="step"></span></header><div id="progress"><div id="bar"></div></div><section id="screen"></section></main><script>
 const $=id=>document.getElementById(id), s=$('screen');let cfg,history=[],answer='',generation=0;
 const STORY_DELAY_MULTIPLIER = 2;
@@ -17,7 +19,52 @@ const el=(tag,text,cls)=>{let n=document.createElement(tag);if(text!=null)n.text
     return messages;
 }function bubble(m,text,self=false,record=true){m.append(el('div',text,'bubble'+(self?' self':'')));m.scrollTop=m.scrollHeight;if(record)history.push({text,self})}function restore(messages, fromHaru=false){
     history.forEach(({text, self}) => bubble(messages, text, fromHaru ? !self : self, false));
-}function lead(){stage(1);add('h1',cfg.title);let v=add('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.src='./public/movie.mp4';let fallback=()=>{v.remove();if(!$('leadtext')){let p=el('p',cfg.lead.join('\n\n'));p.id='leadtext';s.insertBefore(p,s.lastChild)}};v.onerror=fallback;v.onended=intro;btn('体験を始める',intro);}
+}
+
+function lead(){
+    const current = stage(1);
+    const title = add('h1', cfg.title);
+    const player = add('div', null, 'lead-player');
+    player.hidden = true;
+    const video = el('video');
+    video.controls = true;
+    video.preload = 'metadata';
+    const canFullscreenPlayer = document.fullscreenEnabled && typeof player.requestFullscreen === 'function';
+    // Let iPhone use its native video fullscreen when element fullscreen is unavailable.
+    video.playsInline = canFullscreenPlayer || typeof video.webkitEnterFullscreen !== 'function';
+    player.append(video);
+
+    const start = btn('スタート', () => {
+        title.hidden = true;
+        start.hidden = true;
+        player.hidden = false;
+
+        // Play in the click handler so Safari can use the tap to start playback with sound.
+        video.play().catch(error => {
+            if(error.name === 'NotSupportedError') showLeadText();
+            // Native controls remain available if another tap is needed to play.
+        });
+        if(canFullscreenPlayer) player.requestFullscreen().catch(() => {});
+    });
+
+    function showLeadText(){
+        if(current !== generation || !player.isConnected) return;
+        const started = !player.hidden;
+        player.remove();
+        title.hidden = false;
+        s.insertBefore(el('p', cfg.lead.join('\n\n')), start);
+        start.hidden = false;
+        if(started) start.textContent = '次へ';
+        start.onclick = intro;
+    }
+
+    video.onerror = showLeadText;
+    video.onended = () => {
+        if(current === generation && player.isConnected) intro();
+    };
+    video.src = './public/movie.mp4';
+}
+
 function intro(){stage(2);add('h1','来週、初めて会う。');add('p',cfg.intro);btn('トークを開く',()=>{history=[];chat(0)})}function chat(i){stage(3);let m=chatbox();restore(m);let item=cfg.chat[i];bubble(m,item.text);if(item.options){let a=add('div',null,'actions');item.options.forEach(t=>btn(t,()=>{bubble(m,t,true);chat(i+1)},false,a))}else btn('次へ',unread)}async function unread(){let g=stage(4),m=chatbox();restore(m);for(let x of cfg.unread){await wait(1500);if(g!==generation)return;if(x.time)m.append(el('div',x.time,'date'));bubble(m,x.text,true)}await wait(1800);if(g===generation)perspective()}
 async function perspective(){let g=stage(5);let p=add('h1','');for(let [i,t] of cfg.perspective.entries()){if(g!==generation)return;p.textContent='';if(i===1){for(let ch of t){if(g!==generation)return;p.textContent+=ch;await wait(65)}await wait(600);while(p.textContent){if(g!==generation)return;p.textContent=p.textContent.slice(0,-1);await wait(25)}}else{p.textContent=t;await wait(2200)}}if(g===generation)future()}
 function future(){
