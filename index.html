@@ -1,5 +1,6 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>未読のまま、さよなら</title><style>
 *{box-sizing:border-box}body{margin:0;background:#15191b;color:#f3f2ed;font:16px/1.8 system-ui,sans-serif}button,textarea{font:inherit}button{cursor:pointer;border:1px solid #777;border-radius:12px;padding:13px 18px;background:#f3f2ed;color:#171b1c}button.secondary{background:transparent;color:inherit}button:disabled{opacity:.4}main{max-width:480px;margin:auto;min-height:100dvh;display:flex;flex-direction:column}header{display:flex;justify-content:space-between;align-items:center;padding:18px 24px;font-size:12px;color:#aeb5b5}#progress{height:2px;background:#363d3e}#bar{height:100%;background:#a9c6b8;transition:width .4s}#screen{flex:1;display:flex;flex-direction:column;padding:28px;justify-content:center;gap:22px}h1{font-size:30px;line-height:1.5;font-weight:600;margin:0}p{margin:0;white-space:pre-wrap}.muted{color:#aeb5b5;font-size:13px}.actions{display:grid;gap:10px}.chat{background:#9cafd0;color:#17202b;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-height:350px}.chathead{background:#f4f5f6;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-weight:700}.messages{padding:16px;display:flex;flex-direction:column;gap:14px;flex:1;max-height:50vh;overflow:auto}.bubble{background:white;border-radius:13px;padding:10px 13px;max-width:85%;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}.self{background:#a4e889;align-self:flex-end}.date{font-size:12px;text-align:center;color:#33445a}.chathead button{padding:5px 12px;font-size:13px}.chat .muted{color:#33445a}
+.chat-typing{font-style:italic;background:#eef1f5}
 .chatfoot{background:#f4f5f6;padding:12px 16px}
 .draft{background:white;border-radius:12px;padding:8px 12px;min-height:42px;overflow-wrap:anywhere}
 .draft::after{content:"";display:inline-block;height:1em;border-right:1px solid;vertical-align:-.1em;margin-left:2px}
@@ -65,7 +66,36 @@ function lead(){
     video.src = './public/movie.mp4';
 }
 
-function intro(){stage(2);add('h1','来週、初めて会う。');add('p',cfg.intro);btn('トークを開く',()=>{history=[];chat(0)})}function chat(i){stage(3);let m=chatbox();restore(m);let item=cfg.chat[i];bubble(m,item.text);if(item.options){let a=add('div',null,'actions');item.options.forEach(t=>btn(t,()=>{bubble(m,t,true);chat(i+1)},false,a))}else btn('次へ',unread)}async function unread(){let g=stage(4),m=chatbox();restore(m);for(let x of cfg.unread){await wait(1500);if(g!==generation)return;if(x.time)m.append(el('div',x.time,'date'));bubble(m,x.text,true)}await wait(1800);if(g===generation)perspective()}
+function intro(){stage(2);add('h1','来週、初めて会う。');add('p',cfg.intro);btn('トークを開く',()=>{history=[];chat(0)})}
+function chat(i){
+    const current = stage(3);
+    const messages = chatbox();
+    restore(messages);
+    const item = cfg.chat[i];
+    bubble(messages, item.text);
+
+    if(!item.options){
+        btn('次へ', unread);
+        return;
+    }
+
+    const actions = add('div', null, 'actions');
+    item.options.forEach(text => btn(text, async () => {
+        if(current !== generation || !actions.isConnected) return;
+        actions.remove();
+        bubble(messages, text, true);
+
+        const typing = el('div', '入力中…', 'bubble muted chat-typing');
+        typing.setAttribute('role', 'status');
+        messages.append(typing);
+        messages.scrollTop = messages.scrollHeight;
+
+        await wait(650);
+        if(current === generation) chat(i + 1);
+    }, false, actions));
+}
+
+async function unread(){let g=stage(4),m=chatbox();restore(m);for(let x of cfg.unread){await wait(1500);if(g!==generation)return;if(x.time)m.append(el('div',x.time,'date'));bubble(m,x.text,true)}await wait(1800);if(g===generation)perspective()}
 async function perspective(){let g=stage(5);let p=add('h1','');for(let [i,t] of cfg.perspective.entries()){if(g!==generation)return;p.textContent='';if(i===1){for(let ch of t){if(g!==generation)return;p.textContent+=ch;await wait(65)}await wait(600);while(p.textContent){if(g!==generation)return;p.textContent=p.textContent.slice(0,-1);await wait(25)}}else{p.textContent=t;await wait(2200)}}if(g===generation)future()}
 function future(){
     stage(6);
