@@ -13,7 +13,13 @@ module.exports = async function answers(req, res) {
         if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
             return res.status(415).json({ error: 'json_required' });
         }
-        const { submissionId, text, choice } = req.body || {};
+        let body;
+        try {
+            body = req.body;
+        } catch {
+            return res.status(400).json({ error: 'invalid_json' });
+        }
+        const { submissionId, text, choice } = body || {};
         if (typeof submissionId !== 'string' || !uuidPattern.test(submissionId) ||
             typeof text !== 'string' || text.length > 30 || text.includes('\0') ||
             !Number.isInteger(choice) || choice < 0 || choice > 2) {
