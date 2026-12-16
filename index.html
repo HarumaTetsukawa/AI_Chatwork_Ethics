@@ -7,24 +7,24 @@
 .chat .unread{align-self:flex-end;margin-top:-10px}textarea{width:100%;background:#22292b;color:white;border:1px solid #657171;border-radius:12px;padding:14px;resize:vertical}a{color:#a9c6b8}[hidden]{display:none!important} @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .lead-player{position:fixed;inset:0;z-index:1;background:#000}
 .lead-player video{display:block;width:100%;height:100%;object-fit:contain}
-</style><script src="./public/answers.js"></script><main id="app"><header><span>未読のまま、さよなら</span><span id="step"></span></header><div id="progress"><div id="bar"></div></div><section id="screen"></section></main><script>
+</style><script src="./public/answers.js"></script><main id="app"><header><span id="exhibit-title"></span><span id="step"></span></header><div id="progress"><div id="bar"></div></div><section id="screen"></section></main><script>
 const $=id=>document.getElementById(id), s=$('screen');let cfg,history=[],answer='',generation=0;
 const STORY_DELAY_MULTIPLIER = 2;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms * STORY_DELAY_MULTIPLIER));
-const el=(tag,text,cls)=>{let n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};function add(tag,text,cls){let n=el(tag,text,cls);s.append(n);return n}function btn(text,fn,secondary=false,parent=s){let b=el('button',text,secondary?'secondary':'');b.onclick=fn;parent.append(b);return b}function stage(n){generation++;s.replaceChildren();$('step').textContent=n+' / 9';$('bar').style.width=n/9*100+'%';return generation}function chatbox(future=false, name='ハル'){
+const el=(tag,text,cls)=>{let n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};function add(tag,text,cls){let n=el(tag,text,cls);s.append(n);return n}function btn(text,fn,secondary=false,parent=s){let b=el('button',text,secondary?'secondary':'');b.onclick=fn;parent.append(b);return b}function stage(n){generation++;s.replaceChildren();$('step').textContent=n+' / 9';$('bar').style.width=n/9*100+'%';return generation}function chatbox(future=false, name=cfg.labels.haru){
     const chat = add('div', null, 'chat');
     const header = el('div', name, 'chathead');
     const messages = el('div', null, 'messages');
     chat.append(header, messages);
-    if(future) btn('区切る', closeConversation, false, header);
+    if(future) btn(cfg.labels.close, closeConversation, false, header);
     return messages;
 }function bubble(m,text,self=false,record=true){m.append(el('div',text,'bubble'+(self?' self':'')));m.scrollTop=m.scrollHeight;if(record)history.push({text,self})}function restore(messages, fromHaru=false){
     history.forEach(({text, self}) => bubble(messages, text, fromHaru ? !self : self, false));
 }
 
-function lead(movie){
-    const current = stage(1);
-    const title = add('h1', cfg.title);
+function lead(movie, { playImmediately = false, onFinish = intro } = {}){
+    const current = stage(playImmediately ? 6 : 1);
+    const title = playImmediately ? null : add('h1', cfg.title);
     const player = add('div', null, 'lead-player');
     player.hidden = true;
     const video = el('video');
@@ -34,39 +34,56 @@ function lead(movie){
     // Let iPhone use its native video fullscreen when element fullscreen is unavailable.
     video.playsInline = canFullscreenPlayer || typeof video.webkitEnterFullscreen !== 'function';
     player.append(video);
+    const start = playImmediately ? null : btn(cfg.labels.start, play);
 
-    const start = btn('スタート', () => {
-        title.hidden = true;
-        start.hidden = true;
+    function play(){
+        if (start) {
+            title.hidden = true;
+            start.hidden = true;
+        }
         player.hidden = false;
 
-        // Play in the click handler so Safari can use the tap to start playback with sound.
+        // Run in the button handler so Safari can start playback with sound.
         video.play().catch(error => {
-            if(error.name === 'NotSupportedError') showLeadText();
+            if (error.name === 'NotSupportedError') showFallback();
             // Native controls remain available if another tap is needed to play.
         });
-        if(canFullscreenPlayer) player.requestFullscreen().catch(() => {});
-    });
+        if (canFullscreenPlayer) player.requestFullscreen().catch(() => {});
+    }
 
-    function showLeadText(){
-        if(current !== generation || !player.isConnected) return;
+    function showFallback(){
+        if (current !== generation || !player.isConnected) return;
+        if (playImmediately) {
+            onFinish();
+            return;
+        }
         const started = !player.hidden;
         player.remove();
         title.hidden = false;
         s.insertBefore(el('p', cfg.lead.join('\n\n')), start);
         start.hidden = false;
-        if(started) start.textContent = '次へ';
-        start.onclick = intro;
+        if (started) start.textContent = cfg.labels.next;
+        start.onclick = onFinish;
     }
 
-    video.onerror = showLeadText;
+    video.onerror = showFallback;
     video.onended = () => {
-        if(current === generation && player.isConnected) intro();
+        if (current === generation && player.isConnected) onFinish();
     };
     video.src = `./public/${movie}`;
+    if (playImmediately) play();
 }
 
-function intro(){stage(2);add('h1','来週、初めて会う。');add('p',cfg.intro);btn('トークを開く',()=>{history=[];chat(0)})}
+function ending(){
+    lead(cfg.movies.ending, { playImmediately: true, onFinish: reflection });
+}
+
+function intro(){
+    stage(2);
+    add('h1', cfg.introTitle);
+    add('p', cfg.intro);
+    btn(cfg.labels.openChat, () => { history = []; chat(0); });
+}
 function chat(i){
     const current = stage(3);
     const messages = chatbox();
@@ -75,7 +92,7 @@ function chat(i){
     bubble(messages, item.text);
 
     if(!item.options){
-        btn('次へ', unread);
+        btn(cfg.labels.next, unread);
         return;
     }
 
@@ -85,7 +102,7 @@ function chat(i){
         actions.remove();
         bubble(messages, text, true);
 
-        const typing = el('div', '入力中…', 'bubble muted chat-typing');
+        const typing = el('div', cfg.labels.typing, 'bubble muted chat-typing');
         typing.setAttribute('role', 'status');
         messages.append(typing);
         messages.scrollTop = messages.scrollHeight;
@@ -101,8 +118,8 @@ function future(){
     stage(6);
     add('p', cfg.future.intro);
     restore(chatbox(true));
-    btn('区切る', closeConversation);
-    btn('区切らない', keepConversation, true);
+    btn(cfg.labels.close, closeConversation);
+    btn(cfg.labels.keep, keepConversation, true);
 }
 
 async function closeConversation(){
@@ -115,13 +132,13 @@ async function closeConversation(){
     if(current !== generation) return;
 
     stage(6);
-    add('h1', 'そのとき、ハルのスマホでは');
-    const haruMessages = chatbox(false, 'あなた');
+    add('h1', cfg.future.draftTitle);
+    const haruMessages = chatbox(false, cfg.labels.you);
     restore(haruMessages, true);
 
     const composer = el('div', null, 'chatfoot');
     const draft = el('p', '', 'draft');
-    composer.append(el('p', '入力中', 'muted'), draft);
+    composer.append(el('p', cfg.labels.drafting, 'muted'), draft);
     haruMessages.parentElement.append(composer);
     haruMessages.scrollTop = haruMessages.scrollHeight;
 
@@ -132,8 +149,8 @@ async function closeConversation(){
         await wait(95);
     }
     if(typingStage === generation){
-        btn('次へ', reflection);
-        btn('選び直す', future, true);
+        btn(cfg.labels.next, ending);
+        btn(cfg.labels.chooseAgain, future, true);
     }
 }
 
@@ -144,11 +161,11 @@ function keepConversation(){
     restore(messages);
     messages.append(el('p', cfg.future.unread, 'muted unread'));
     messages.scrollTop = messages.scrollHeight;
-    btn('次へ', reflection);
-    btn('選び直す', future, true);
+    btn(cfg.labels.next, ending);
+    btn(cfg.labels.chooseAgain, future, true);
 }
 
-function reflection(){stage(7);add('h1','あなた自身のこと。');add('p',cfg.reflection);add('p','誰にも見せなくて大丈夫です。振り返りたくない場合はスキップできます。','muted');btn('次へ',question);btn('スキップ',question,true)}function question(){stage(8);add('h1',cfg.question);add('p','入力した意見は、このブラウザの展示画面に表示されます。名前や個人が分かる内容は入力しないでください。','muted');let t=add('textarea');t.rows=3;t.maxLength=30;t.value=answer;let c=add('p',t.value.length+' / 30','muted');let b=btn('次へ',()=>{answer=t.value.trim();action()});b.disabled=!t.value.trim();t.oninput=()=>{c.textContent=t.value.length+' / 30';b.disabled=!t.value.trim()};btn('回答せず進む',()=>{answer='';action()},true)}
+function reflection(){stage(7);add('h1',cfg.reflectionTitle);add('p',cfg.reflection);add('p',cfg.reflectionNote,'muted');btn(cfg.labels.next,question);btn(cfg.labels.skip,question,true)}function question(){stage(8);add('h1',cfg.question);add('p',cfg.questionNote,'muted');let t=add('textarea');t.rows=3;t.maxLength=30;t.value=answer;let c=add('p',t.value.length+' / 30','muted');let b=btn(cfg.labels.next,()=>{answer=t.value.trim();action()});b.disabled=!t.value.trim();t.oninput=()=>{c.textContent=t.value.length+' / 30';b.disabled=!t.value.trim()};btn(cfg.labels.skipAnswer,()=>{answer='';action()},true)}
 
 function action(){
     const current = stage(9);
@@ -166,24 +183,27 @@ function complete(choice){
     } catch {
         add('p', 'このブラウザに回答を保存できませんでした。', 'muted');
     }
-    add('h1', '机の画面を見てください。');
-    add('p', 'ご参加ありがとうございました。');
-    const link = add('a', '展示画面を開く');
+    add('h1', cfg.completion.title);
+    add('p', cfg.completion.message);
+    const link = add('a', cfg.labels.openWall);
     link.href = './wall/';
-    btn('最初から', () => { answer = ''; history = []; lead("opening.mp4"); }, true);
+    btn(cfg.labels.restart, () => { answer = ''; history = []; lead(cfg.movies.opening); }, true);
 }
-
-const fallbackConfig={"title":"未読のまま、さよなら","lead":["現実では、バイバイを言うよね。","ネットでは？"],"intro":"あなたとハルは、同じゲームで知り合って3ヶ月。毎晩のように話している。来週、大阪で初めて会う約束をした。","chat":[{"text":"来週ついにオフ会か〜！緊張する笑","options":["わかる、何話せばいいんだろ笑","楽しみすぎて寝れん"]},{"text":"とりあえず梅田集合でいい？着いたら連絡して！","options":["おけ！駅着いたら連絡する","了解！じゃあまた来週"]},{"text":"おけ👍"}],"unread":[{"time":"前日","text":"明日、13時でいい？"},{"time":"当日","text":"着いたよ〜"},{"text":"…大丈夫？"}],"perspective":["そのころ、ハルのスマホでは","ごめん、実は急に引っ越すことになって…","…あとで返そう"],"future":{"intro":"もし、こんな機能があったら？","message":"ありがとう、またどこかで。","close":"このトークに区切りをつけました。","draft":"来週やっぱ行けるかも","yearLater":"1年後","unread":"未読"},"reflection":"自分のLINEを開いて、トーク一覧の一番下まで見てください。最後の言葉は何でしたか？ その人と、ちゃんと別れましたか？","question":"デジタル上の、理想的な別れってなんだろう？","action":"その人に、今日どうする？","choices":["一言送る","区切りをつける","このままにする"]};
 
 if (new URLSearchParams(location.search).has('wall')) {
     location.replace('./wall/');
 } else {
     fetch('./public/script.json')
         .then(response => {
-            if (!response.ok) throw Error();
+            if (!response.ok) throw new Error('Could not load exhibit script');
             return response.json();
         })
-        .catch(() => fallbackConfig)
-        .then(config => { cfg = config; lead("opening.mp4"); });
+        .then(config => {
+            cfg = config;
+            document.title = cfg.title;
+            $('exhibit-title').textContent = cfg.title;
+            lead(cfg.movies.opening);
+        })
+        .catch(() => add('p', '台本を読み込めませんでした。'));
 }
 </script></html>
