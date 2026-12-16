@@ -207,26 +207,34 @@ function action(){
     add('h1', cfg.action);
     cfg.choices.forEach((label, choice) => btn(label, () => {
         if(current !== generation) return;
-        complete(choice);
+        complete({ submissionId: crypto.randomUUID(), text: answer, choice });
     }));
 }
 
-function complete(choice){
+async function complete(submission){
     stage(9);
+    const status = add('p', '回答を送信しています…');
+    status.setAttribute('role', 'status');
     try {
-        saveMockAnswer(answer, choice);
+        await saveAnswer(submission);
     } catch {
-        add('p', 'このブラウザに回答を保存できませんでした。', 'muted');
+        status.textContent = '回答を送信できませんでした。もう一度お試しください。';
+        const retry = btn('再送信', () => {
+            if (retry.isConnected) complete(submission);
+        });
+        return;
     }
+
+    stage(9);
     add('h1', cfg.completion.title);
     add('p', cfg.completion.message);
     const link = add('a', cfg.labels.openWall);
-    link.href = './wall/';
+    link.href = '/wall';
     btn(cfg.labels.restart, () => { answer = ''; history = []; lead(cfg.movies.opening); }, true);
 }
 
 if (new URLSearchParams(location.search).has('wall')) {
-    location.replace('./wall/');
+    location.replace('/wall');
 } else {
     fetch('./public/script.json')
         .then(response => {
