@@ -20,7 +20,8 @@ function wall(config) {
     feed.tabIndex = 0;
     const empty = el('p', '最初の意見を待っています。', 'wall-empty');
     empty.hidden = true;
-    opinions.append(el('h2', 'みんなの意見'), empty, feed);
+    const opinionCount = el('h2', 'みんなの意見');
+    opinions.append(opinionCount, empty, feed);
 
     const summary = el('section', null, 'wall-summary');
     const total = el('p', '', 'wall-total');
@@ -43,26 +44,7 @@ function wall(config) {
     document.body.append(board);
 
     const cards = new Map();
-    let queued = [];
-    let animating = false;
     let loaded = false;
-
-    function showOpinion(answer, animate) {
-        const card = el('li', answer.text, animate ? 'wall-card wall-new' : 'wall-card');
-        feed.prepend(card);
-        cards.set(answer.id, card);
-        empty.hidden = true;
-    }
-
-    function showNext() {
-        if (!queued.length) {
-            animating = false;
-            return;
-        }
-        animating = true;
-        showOpinion(queued.shift(), true);
-        setTimeout(showNext, 450);
-    }
 
     function update(answers) {
         const counts = Array(choices.length).fill(0);
@@ -89,13 +71,18 @@ function wall(config) {
                 if (card.textContent !== currentText) card.textContent = currentText;
             }
         }
-        queued = Array.from(written.values()).filter(answer => !cards.has(answer.id));
-        if (!loaded) {
-            queued.forEach(answer => showOpinion(answer, false));
-            queued = [];
-        } else if (!animating) {
-            showNext();
+        const incoming = [...written.values()].filter(answer => !cards.has(answer.id));
+        if (incoming.length) {
+            const fragment = document.createDocumentFragment();
+            for (const [index, answer] of incoming.reverse().entries()) {
+                const animate = loaded && index < 8;
+                const card = el('li', answer.text, animate ? 'wall-card wall-new' : 'wall-card');
+                fragment.append(card);
+                cards.set(answer.id, card);
+            }
+            feed.prepend(fragment);
         }
+        opinionCount.textContent = 'みんなの意見（' + written.size + '件）';
         empty.hidden = written.size > 0;
     }
 
