@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>展示回答のリセット</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; background:#f2f5f8; color:#19334e; font:16px/1.6 system-ui,sans-serif }
+main { max-width:640px; margin:5vh auto; padding:24px; background:white; border-radius:16px }
+h1 { font-size:1.5rem; margin:0 }
+label { display:flex; align-items:center; gap:12px; padding:10px 0; overflow-wrap:anywhere }
+input,button { font:inherit; padding:10px; border:1px solid #94a5b6; border-radius:8px }
+input[type=checkbox] { width:20px; height:20px; flex:none }
+input[type=password],button { width:100% }
+#rows { max-height:38vh; overflow:auto; border-block:1px solid #ccd6df }
+#rows label + label { border-top:1px solid #edf1f5 }
+small { display:block; color:#576d84 }
+button { margin-top:16px; background:#a42937; color:white; cursor:pointer; border:0 }
+button:disabled { background:#697986; cursor:default }
+a { color:#244f7c }
+</style>
+<main>
+<h1>展示回答のリセット</h1>
+<p>選んだ回答のメッセージと投票を削除します。削除後は元に戻せません。</p>
+<form>
+<label><input id="all" type="checkbox" disabled><span id="count">全選択</span></label>
+<div id="rows"></div>
+<label for="password">管理用パスワード</label>
+<input type="password" id="password" required autocomplete="off">
+<button disabled>選択した回答を削除</button>
+</form>
+<p id="status" role="status">読み込み中…</p>
+<a href="/wall">展示画面を開く</a>
+</main>
+<script src="/public/answers.js"></script>
+<script>
+const form = document.querySelector('form');
+const all = document.querySelector('#all');
+const rows = document.querySelector('#rows');
+const password = document.querySelector('#password');
+const button = document.querySelector('button');
+const message = document.querySelector('#status');
+const selected = () => Array.from(rows.querySelectorAll('input:checked'), box => box.value);
+
+function update() {
+    const n = selected().length;
+    const total = rows.childElementCount;
+    all.disabled = !total;
+    all.checked = total > 0 && n === total;
+    all.indeterminate = n > 0 && n < total;
+    document.querySelector('#count').textContent = '全選択（' + total + '件）';
+    button.disabled = !n;
+    button.textContent = n + '件の回答を削除';
+}
+
+all.onchange = () => {
+    for (const box of rows.querySelectorAll('input')) box.checked = all.checked;
+    update();
+};
+rows.onchange = update;
+
+async function load(result = '') {
+    rows.replaceChildren();
+    update();
+    try {
+        const [answers, config] = await Promise.all([
+            listAnswers(), fetch('/public/script.json').then(r => r.json())
+        ]);
+        for (const answer of answers.reverse()) {
+            const label = document.createElement('label');
+            const box = document.createElement('input');
+            box.type = 'checkbox';
+            box.value = answer.id;
+            const text = document.createElement('span');
+            text.textContent = answer.text || '（投票のみ）';
+            const detail = document.createElement('small');
+            detail.textContent = '#' + answer.id + '　' + config.choices[answer.choice];
+            text.append(detail);
+            label.append(box, text);
+            rows.append(label);
+        }
+        update();
+        message.textContent = result + (answers.length ? '' : '現在、回答はありません。');
+    } catch {
+        message.textContent = result + '一覧を取得できません。再読み込みしてください。';
+    }
+}
+
+form.onsubmit = async event => {
+    event.preventDefault();
+    const ids = selected();
+    if (button.disabled || !ids.length || !confirm(ids.length + '件の回答を削除しますか？ この操作は取り消せません。')) return;
+    form.inert = true;
+    button.disabled = true;
+    message.textContent = '削除中…';
+    try {
+        const response = await fetch('/api/reset', {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({ ids, password:password.value })
+        });
+        if (response.status === 403) message.textContent = '管理用パスワードが違います。';
+        else if (response.status === 503) message.textContent = 'Vercelの環境変数を確認してください。RESET_PASSWORDは16文字以上必要です。';
+        else if (!response.ok) throw new Error();
+        else await load((await response.json()).deleted + '件削除しました。');
+    } catch {
+        await load('削除結果を確認できません。回答一覧とSupabaseの設定を確認してください。');
+    } finally {
+        password.value = '';
+        form.inert = false;
+        update();
+    }
+};
+load();
+</script>
+</html>
