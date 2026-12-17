@@ -104,7 +104,7 @@ form.onsubmit = async event => {
         else if (!response.ok) throw new Error();
         else await load((await response.json()).deleted + '件削除しました。');
     } catch {
-        await load('削除結果を確認できません。回答一覧とSupabaseの設定を確認してください。');
+        await load('一部の回答が削除された可能性があります。更新後の一覧で残っている回答を確認してください。');
     } finally {
         password.value = '';
         form.inert = false;

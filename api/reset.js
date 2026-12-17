@@ -32,18 +32,28 @@ module.exports = async function reset(req, res) {
         return res.status(400).json({ error: 'invalid_ids' });
     }
 
+    // Keep each URL short and restrict every request to confirmed IDs.
+    const selected = [...new Set(ids)];
+    let deleted = 0;
     try {
-        const response = await fetch(new URL('/rest/v1/rpc/delete_exhibit_answers', SUPABASE_URL), {
-            method: 'POST',
-            headers: { apikey: SUPABASE_SECRET_KEY, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ answer_ids: ids }),
-            signal: AbortSignal.timeout(8000)
-        });
-        if (!response.ok) {
-            return res.status(502).json({ error: 'delete_failed' });
+        for (let i = 0; i < selected.length; i += 200) {
+            const batch = selected.slice(i, i + 200);
+            const url = new URL('/rest/v1/exhibit_answers', SUPABASE_URL);
+            url.searchParams.set('id', 'in.(' + batch.join(',') + ')');
+            url.searchParams.set('select', 'id');
+            const response = await fetch(url, {
+                method: 'DELETE',
+                headers: { apikey: SUPABASE_SECRET_KEY, Prefer: 'return=representation' },
+                signal: AbortSignal.timeout(8000)
+            });
+            if (!response.ok) {
+                console.error('Answer deletion failed', response.status);
+                return res.status(502).json({ error: 'delete_failed', deleted });
+            }
+            deleted += (await response.json()).length;
         }
-        return res.status(200).json({ deleted: await response.json() });
+        return res.status(200).json({ deleted });
     } catch {
-        return res.status(502).json({ error: 'delete_failed' });
+        return res.status(502).json({ error: 'delete_failed', deleted });
     }
 };
