@@ -127,10 +127,10 @@ async function unread(){
     const current = stage(4);
     const messages = chatbox();
     restore(messages);
-    for (const {text, time} of cfg.unread){
+    for (const {text, time, fromHaru = false} of cfg.unread){
         await wait(1500);
         if (current !== generation) return;
-        bubble(messages, text, true, true, time);
+        bubble(messages, text, !fromHaru, true, time);
     }
     markUnread(messages);
     await wait(1800);

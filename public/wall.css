@@ -36,7 +36,7 @@ h1, p { margin: 0; }
 .wall-connection[data-state="offline"] { color: #f0c3a2; }
 .wall-grid {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+    grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr);
     gap: clamp(20px, 3vw, 40px);
     min-height: 0;
 }
@@ -45,7 +45,7 @@ h1, p { margin: 0; }
     list-style: none;
     display: grid;
     align-content: start;
-    gap: 12px;
+    gap: 10px;
     min-height: 0;
     margin: 0;
     padding: 0 8px 12px 0;
@@ -54,15 +54,15 @@ h1, p { margin: 0; }
     scrollbar-gutter: stable;
 }
 .wall-empty, .wall-summary { background: #202828; border: 1px solid #3c4945; border-radius: 16px; }
-.wall-empty { padding: 24px; color: #c5cdc8; }
+.wall-empty { padding: 18px; color: #c5cdc8; }
 .wall-card {
-    padding: clamp(15px, 2vw, 24px);
+    padding: clamp(12px, 1.5vw, 18px);
     border: 1px solid #46534e;
     border-radius: 16px;
     background: #25302d;
     color: #f5f6f1;
-    font-size: clamp(20px, 2.45vw, 36px);
-    line-height: 1.55;
+    font-size: clamp(19px, 2.1vw, 30px);
+    line-height: 1.5;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
