@@ -28,3 +28,21 @@ $$;
 
 revoke execute on function public.exhibit_wall_answers() from public, anon, authenticated;
 grant execute on function public.exhibit_wall_answers() to service_role;
+
+-- Only remove rows selected in the administrator's snapshot.
+create or replace function public.delete_exhibit_answers(answer_ids bigint[])
+returns bigint
+language sql volatile security invoker
+set search_path = ''
+as $$
+    with removed as (
+        delete from public.exhibit_answers
+        where id = any(answer_ids)
+        returning id
+    )
+    select count(*) from removed;
+$$;
+
+revoke execute on function public.delete_exhibit_answers(bigint[]) from public, anon, authenticated;
+grant delete on public.exhibit_answers to service_role;
+grant execute on function public.delete_exhibit_answers(bigint[]) to service_role;

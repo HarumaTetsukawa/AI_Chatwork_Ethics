@@ -4,6 +4,7 @@
   "buildCommand": "mkdir -p dist && cp index.html dist/ && cp -R public wall dist/ && find dist -name .DS_Store -delete",
   "outputDirectory": "dist",
   "rewrites": [
+    { "source": "/reset", "destination": "/public/reset.html" },
     { "source": "/wall", "destination": "/wall/index.html" }
   ]
 }
