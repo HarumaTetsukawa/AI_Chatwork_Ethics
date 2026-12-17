@@ -4,11 +4,11 @@ h1, p { margin: 0; }
 #wall-loading { padding: 28px; }
 #wall {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
+    align-content: start;
     gap: clamp(24px, 4vw, 56px);
     width: min(100%, 1440px);
     margin: 0 auto;
-    height: 100dvh;
+    min-height: 100dvh;
     padding: clamp(22px, 4vw, 60px);
     min-height: 0;
 }
@@ -48,10 +48,9 @@ h1, p { margin: 0; }
     gap: 10px;
     min-height: 0;
     margin: 0;
-    padding: 0 8px 12px 0;
-    overflow: auto;
-    border-radius: 16px;
-    scrollbar-gutter: stable;
+    padding: 0;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+    align-items: start;
 }
 .wall-empty, .wall-summary { background: #202828; border: 1px solid #3c4945; border-radius: 16px; }
 .wall-empty { padding: 18px; color: #c5cdc8; }
@@ -79,9 +78,8 @@ h1, p { margin: 0; }
 .wall-track { height: 8px; margin-top: 7px; border-radius: 8px; background: #40504b; }
 .wall-fill { height: 100%; width: 0; border-radius: inherit; background: #b3d4bf; transition: width .35s; }
 @media (max-width: 700px), (max-height: 560px) {
-    #wall { height: auto; min-height: 100dvh; }
     .wall-heading, .wall-grid { grid-template-columns: 1fr; }
-    .wall-feed { max-height: 65dvh; }
+    .wall-summary { grid-row: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
     .wall-new { animation: none; }
