@@ -202,11 +202,23 @@ function reflection(){
 
 function question(){stage(8);add('h1',cfg.question);add('p',cfg.questionNote,'muted');let t=add('textarea');t.rows=3;t.maxLength=30;t.value=answer;let c=add('p',t.value.length+' / 30','muted');let b=btn(cfg.labels.next,()=>{answer=t.value.trim();action()});b.disabled=!t.value.trim();t.oninput=()=>{c.textContent=t.value.length+' / 30';b.disabled=!t.value.trim()};btn(cfg.labels.skipAnswer,()=>{answer='';action()},true)}
 
+const params = new URLSearchParams(location.search);
+const localFile = location.protocol === 'file:';
+const preview = localFile || (location.hostname === '127.0.0.1' && params.has('preview'));
+
 function action(){
     const current = stage(9);
     add('h1', cfg.action);
     cfg.choices.forEach((label, choice) => btn(label, () => {
         if(current !== generation) return;
+        if (preview) {
+            stage(9);
+            add('h1', cfg.completion.title);
+            add('p', cfg.completion.message);
+            add('p', 'プレビューのため回答は送信されません。', 'muted');
+            btn(cfg.labels.restart, () => location.reload(), true);
+            return;
+        }
         complete({ submissionId: crypto.randomUUID(), text: answer, choice });
     }));
 }
@@ -230,23 +242,72 @@ async function complete(submission){
     add('p', cfg.completion.message);
     const link = add('a', cfg.labels.openWall);
     link.href = '/wall';
-    btn(cfg.labels.restart, () => { answer = ''; history = []; lead(cfg.movies.opening); }, true);
+    btn(cfg.labels.restart, () => location.reload(), true);
 }
 
-if (new URLSearchParams(location.search).has('wall')) {
+function startExperience(config) {
+    cfg = config;
+    document.title = cfg.title;
+    $('exhibit-title').textContent = cfg.title;
+    lead(cfg.movies.opening);
+}
+
+function selectScript() {
+    s.replaceChildren();
+    add('h1', '台本プレビュー');
+    add('p', 'public フォルダの script.json を選んでください。');
+    const input = add('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.setAttribute('aria-label', '台本を選ぶ');
+    add('p', 'preview.command を開くと、台本を自動で読み込めます。', 'muted');
+    input.onchange = async () => {
+        const file = input.files[0];
+        if (!file) return;
+        try {
+            const config = JSON.parse(await file.text());
+            if (!config.movies?.opening || !config.labels?.start || !Array.isArray(config.chat)) throw new Error();
+            startExperience(config);
+        } catch {
+            selectScript();
+            add('p', '台本の形式が正しくありません。script.json を確認してください。');
+        }
+    };
+}
+
+async function loadScript() {
+    let config;
+    try {
+        const response = await fetch('./public/script.json', { cache: 'no-store' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        config = await response.json();
+    } catch (error) {
+        if (localFile && error instanceof TypeError) {
+            // Some browsers block fetch between file URLs but allow classic scripts.
+            const fallback = document.createElement('script');
+            fallback.src = './public/script.local.js';
+            fallback.onload = () => {
+                if (!window.localScript) return selectScript();
+                startExperience(window.localScript);
+                btn('別の台本を選ぶ', selectScript, true);
+            };
+            fallback.onerror = selectScript;
+            document.head.append(fallback);
+            return;
+        }
+        console.error('public/script.json', error);
+        add('p', error instanceof SyntaxError
+            ? 'public/script.json が正しいJSON形式ではありません。'
+            : 'public/script.json を取得できませんでした。');
+        btn('再読み込み', () => location.reload());
+        return;
+    }
+    startExperience(config);
+}
+
+if (params.has('wall')) {
     location.replace('/wall');
 } else {
-    fetch('./public/script.json')
-        .then(response => {
-            if (!response.ok) throw new Error('Could not load exhibit script');
-            return response.json();
-        })
-        .then(config => {
-            cfg = config;
-            document.title = cfg.title;
-            $('exhibit-title').textContent = cfg.title;
-            lead(cfg.movies.opening);
-        })
-        .catch(() => add('p', '台本を読み込めませんでした。'));
+    loadScript();
 }
 </script></html>
