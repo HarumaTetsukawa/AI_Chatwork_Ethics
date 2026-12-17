@@ -230,13 +230,13 @@ async function complete(submission){
     add('p', cfg.completion.message);
     const link = add('a', cfg.labels.openWall);
     link.href = '/wall';
-    btn(cfg.labels.restart, () => { answer = ''; history = []; lead(cfg.movies.opening); }, true);
+    btn(cfg.labels.restart, () => location.reload(), true);
 }
 
 if (new URLSearchParams(location.search).has('wall')) {
     location.replace('/wall');
 } else {
-    fetch('./public/script.json')
+    fetch('./public/script.json', { cache: 'no-store' })
         .then(response => {
             if (!response.ok) throw new Error('Could not load exhibit script');
             return response.json();
